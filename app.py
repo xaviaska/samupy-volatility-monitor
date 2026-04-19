@@ -144,28 +144,39 @@ for i, t in enumerate(sorted_tickers):
 st.divider()
 
 # -----------------------------
-# GRÀFIC
+# GRÀFICS PER ETF (NET I LLEGIBLE)
 # -----------------------------
 st.subheader("📊 Raw Price vs Threshold")
 
-fig = px.line(
-    data_all,
-    x="Date",
-    y="Raw Close",
-    color="Ticker",
-    log_y=True
-)
+for t in sorted_tickers:
+    subset = data_all[data_all["Ticker"] == t]
 
-# línies de threshold
-for t in tickers:
+    st.write(f"### {t}")
+
+    fig = px.line(
+        subset,
+        x="Date",
+        y="Raw Close",
+        log_y=True,
+        title=None
+    )
+
+    # línia de threshold
     fig.add_hline(
         y=thresholds[t],
         line_dash="dot",
-        annotation_text=f"{t} threshold",
-        opacity=0.4
+        annotation_text="Threshold",
+        annotation_position="top left"
     )
 
-st.plotly_chart(fig, use_container_width=True)
+    # millores visuals
+    fig.update_layout(
+        margin=dict(l=10, r=10, t=10, b=10),
+        height=300,
+        showlegend=False
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
 
 st.caption(
     "Reverse splits typically occur when price approaches a structural threshold."
