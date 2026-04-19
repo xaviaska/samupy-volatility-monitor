@@ -82,73 +82,67 @@ def risk_label(days):
 # -----------------------------
 st.set_page_config(layout="wide")
 
-st.title("📉 Volatility Split Monitor - by Samupy")
+st.title("📉 Samupy · Volatility Split Monitor")
 
-st.markdown(
-    "### 🧠 Samupy · Volatility Research\n"
-    "🔗 [samupy.com](https://samupy.com)"
-)
+st.markdown("🧠 **Samupy Volatility Research** · [samupy.com](https://samupy.com)")
 
 st.caption(
-    "Monitor and estimate reverse splits in volatility ETFs using decay-based models."
+    "Estimate reverse split timing in volatility ETFs using decay-based models."
 )
 
-# auto-refresh cada hora
-# st_autorefresh(interval=3600 * 1000, key="datarefresh")
-
-# botó refresh manual
+# refresh manual
 if st.button("🔄 Refresh data"):
     st.cache_data.clear()
     st.rerun()
 
-# timestamp
-st.caption(f"Last update: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+st.divider()
 
 # -----------------------------
-# DATA PIPELINE
+# ORDENAR PER URGÈNCIA
 # -----------------------------
-dfs = []
-thresholds = {}
-predictions = {}
-current_prices = {}
-
-for t in tickers:
-    df = get_raw_series(t)
-    dfs.append(df)
-    
-    threshold = compute_threshold(df)
-    thresholds[t] = threshold
-    
-    current_price = df["Raw Close"].iloc[-1]
-    current_prices[t] = current_price
-    
-    decay = decay_factor[t]
-    predictions[t] = days_to_split(current_price, threshold, decay)
-
-data_all = pd.concat(dfs)
+sorted_tickers = sorted(
+    tickers,
+    key=lambda t: predictions[t] if predictions[t] is not None else 999
+)
 
 # -----------------------------
 # CARDS
 # -----------------------------
-cols = st.columns(3)
+cols = st.columns(len(sorted_tickers))
 
-for i, t in enumerate(tickers):
+for i, t in enumerate(sorted_tickers):
     with cols[i]:
         st.subheader(t)
-        
-        st.metric("Current Price", f"{current_prices[t]:.2f}")
+
+        # metrics principals
+        st.metric("Price", f"{current_prices[t]:.2f}")
         st.metric("Threshold", f"{thresholds[t]:.2f}")
         st.metric("Days to Split", predictions[t])
-        
+
+        # distància (important)
         distance = current_prices[t] / thresholds[t]
-        st.write(f"Distance: **{distance:.2f}x**")
-        
-        st.write(f"Risk: {risk_label(predictions[t])}")
+        st.metric("Distance", f"{distance:.2f}x")
+
+        # semàfor visual
+        days = predictions[t]
+
+        if days is None:
+            st.info("⚪ No clear decay regime")
+        elif days == 0:
+            st.error("🔴 Split imminent")
+        elif days < 30:
+            st.error("🔴 High risk")
+        elif days < 90:
+            st.warning("🟡 Medium risk")
+        else:
+            st.success("🟢 Low risk")
+
+st.divider()
 
 # -----------------------------
-# GRÀFIC
+# GRÀFIC MILLORAT
 # -----------------------------
-st.subheader("📊 Raw Price (log scale)")
+st.subheader("📊 Raw Price vs Threshold")
 
 fig = px.line(
     data_all,
@@ -158,27 +152,45 @@ fig = px.line(
     log_y=True
 )
 
+# afegir línies de threshold
+for t in tickers:
+    fig.add_hline(
+        y=thresholds[t],
+        line_dash="dot",
+        annotation_text=f"{t} threshold",
+        opacity=0.4
+    )
+
 st.plotly_chart(fig, use_container_width=True)
 
+st.caption(
+    "Reverse splits typically occur when price approaches a structural threshold."
+)
+
+st.divider()
+
 # -----------------------------
-# SPLIT TABLES
+# SPLITS (simplificat)
 # -----------------------------
-st.subheader("📋 Split History")
+st.subheader("📋 Recent Splits")
 
 for t in tickers:
     df = data_all[data_all["Ticker"] == t].copy()
-    
+
     split_days = df[df["Stock Splits"] != 0].copy()
     split_days["Prev Raw Close"] = df["Raw Close"].shift(1).loc[split_days.index]
-    
+
     st.write(f"### {t}")
-    st.dataframe(split_days[["Date", "Stock Splits", "Prev Raw Close"]])
+    st.dataframe(
+        split_days[["Date", "Stock Splits", "Prev Raw Close"]].tail(5),
+        use_container_width=True
+    )
 
 # -----------------------------
 # FOOTER
 # -----------------------------
-st.markdown("---")
+st.divider()
 
 st.markdown(
-    "📊 More tools and volatility research → [samupy.com](https://samupy.com)"
+    "📊 More tools & research → [samupy.com](https://samupy.com)"
 )
