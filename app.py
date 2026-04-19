@@ -3,8 +3,6 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 import plotly.express as px
-import datetime
-
 
 # -----------------------------
 # CONFIG
@@ -12,7 +10,6 @@ import datetime
 tickers = ["VXX", "VIXY", "UVXY"]
 start_date = "2020-01-01"
 
-# decay log (model propi)
 decay_log = {
     "UVXY": -0.003250,
     "VIXY": -0.001766,
@@ -64,21 +61,8 @@ def days_to_split(current_price, threshold, decay):
     return int(max(t, 0))
 
 
-def risk_label(days):
-    if days is None:
-        return "⚪ Unknown"
-    elif days == 0:
-        return "🔴 Imminent"
-    elif days < 30:
-        return "🔴 High"
-    elif days < 90:
-        return "🟡 Medium"
-    else:
-        return "🟢 Low"
-
-
 # -----------------------------
-# UI
+# UI HEADER
 # -----------------------------
 st.set_page_config(layout="wide")
 
@@ -90,12 +74,34 @@ st.caption(
     "Estimate reverse split timing in volatility ETFs using decay-based models."
 )
 
-# refresh manual
 if st.button("🔄 Refresh data"):
     st.cache_data.clear()
     st.rerun()
 
 st.divider()
+
+# -----------------------------
+# DATA PIPELINE (IMPORTANT)
+# -----------------------------
+dfs = []
+thresholds = {}
+predictions = {}
+current_prices = {}
+
+for t in tickers:
+    df = get_raw_series(t)
+    dfs.append(df)
+    
+    threshold = compute_threshold(df)
+    thresholds[t] = threshold
+    
+    current_price = df["Raw Close"].iloc[-1]
+    current_prices[t] = current_price
+    
+    decay = decay_factor[t]
+    predictions[t] = days_to_split(current_price, threshold, decay)
+
+data_all = pd.concat(dfs)
 
 # -----------------------------
 # ORDENAR PER URGÈNCIA
@@ -114,12 +120,10 @@ for i, t in enumerate(sorted_tickers):
     with cols[i]:
         st.subheader(t)
 
-        # metrics principals
         st.metric("Price", f"{current_prices[t]:.2f}")
         st.metric("Threshold", f"{thresholds[t]:.2f}")
         st.metric("Days to Split", predictions[t])
 
-        # distància (important)
         distance = current_prices[t] / thresholds[t]
         st.metric("Distance", f"{distance:.2f}x")
 
@@ -140,7 +144,7 @@ for i, t in enumerate(sorted_tickers):
 st.divider()
 
 # -----------------------------
-# GRÀFIC MILLORAT
+# GRÀFIC
 # -----------------------------
 st.subheader("📊 Raw Price vs Threshold")
 
@@ -152,7 +156,7 @@ fig = px.line(
     log_y=True
 )
 
-# afegir línies de threshold
+# línies de threshold
 for t in tickers:
     fig.add_hline(
         y=thresholds[t],
@@ -170,7 +174,7 @@ st.caption(
 st.divider()
 
 # -----------------------------
-# SPLITS (simplificat)
+# SPLITS (NET)
 # -----------------------------
 st.subheader("📋 Recent Splits")
 
