@@ -4,7 +4,7 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 import datetime
-from streamlit_autorefresh import st_autorefresh
+
 
 # -----------------------------
 # CONFIG
@@ -94,7 +94,7 @@ st.caption(
 )
 
 # auto-refresh cada hora
-st_autorefresh(interval=3600 * 1000, key="datarefresh")
+# st_autorefresh(interval=3600 * 1000, key="datarefresh")
 
 # botó refresh manual
 if st.button("🔄 Refresh data"):
