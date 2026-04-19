@@ -157,7 +157,7 @@ for t in sorted_tickers:
         subset,
         x="Date",
         y="Raw Close",
-        log_y=True,
+        log_y=False,
         title=None
     )
 
